@@ -16,10 +16,17 @@ const processDetails={
 const steps=englishSteps.map((item,i)=>language==='en'?item:{...item,title:process?.[i]?.[1]||item.title,desc:i===3?t(englishSteps[3].desc):(process?.[i]?.[2]||item.desc),tag:processDetails[language]?.[i]?.[0]||item.tag,bullets:processDetails[language]?.[i]?.slice(1)||item.bullets});
 const work=$('.work');let step=-1;
 $('#worknav').innerHTML=steps.map((x,i)=>`<button type="button" class="process-tab" data-step="${i}" aria-pressed="false"><span class="tab-no">0${i+1}</span><span class="tab-text"><strong>${x.title.replace(/\.$/,'')}</strong><small>${x.tag}</small></span></button>`).join('');
-function showStep(i){if(step===i)return;step=i;const current=steps[i];$('#stepno').textContent=`0${i+1} / 04`;$('#stepname').textContent=current.title;$('#stepdesc').textContent=current.desc;const img=$('#processimg'); if(img){img.src=current.image; img.alt=current.title; img.classList.remove("step-in"); void img.offsetWidth; if(!paused)img.classList.add("step-in");} const tag=$('#steptag'); if(tag) tag.textContent=current.tag; const list=$('#stepbullets'); if(list) list.innerHTML=(current.bullets||[]).map(item=>`<li>${item}</li>`).join('');$$('[data-step]').forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j))})}
-// Process is now a compact click-driven stage; scroll cannot reset a selected step.
+function showStep(i){if(step===i)return;const direction=i>step?1:-1;step=i;const current=steps[i];$('#stepno').textContent=`0${i+1} / 04`;$('#stepname').textContent=current.title;$('#stepdesc').textContent=current.desc;const img=$('#processimg'); if(img){img.src=current.image; img.alt=current.title; img.classList.remove("step-in"); void img.offsetWidth; if(!paused)img.classList.add("step-in");} if(!paused&& !matchMedia('(prefers-reduced-motion: reduce)').matches){$('.process-info')?.animate([{opacity:.25,transform:`translateX(${direction*16}px)`},{opacity:1,transform:'translateX(0)'}],{duration:330,easing:'cubic-bezier(.2,.75,.25,1)'})} const tag=$('#steptag'); if(tag) tag.textContent=current.tag; const list=$('#stepbullets'); if(list) list.innerHTML=(current.bullets||[]).map(item=>`<li>${item}</li>`).join('');$$('[data-step]').forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j))})}
+// Horizontal process timeline with bounded previous/next navigation and swipe.
+const prevStep=$('#processprev'),nextStep=$('#processnext');
+function syncProcessControls(){prevStep.disabled=step<=0;nextStep.disabled=step>=steps.length-1;}
+prevStep.onclick=()=>{showStep(Math.max(0,step-1));syncProcessControls()};
+nextStep.onclick=()=>{showStep(Math.min(steps.length-1,step+1));syncProcessControls()};
+let swipeStart=null;const processVisual=$('.work-visual');
+processVisual.addEventListener('touchstart',e=>{swipeStart=e.changedTouches[0].clientX},{passive:true});
+processVisual.addEventListener('touchend',e=>{if(swipeStart===null)return;const dx=e.changedTouches[0].clientX-swipeStart;swipeStart=null;if(Math.abs(dx)>65){showStep(Math.max(0,Math.min(steps.length-1,step+(dx<0?1:-1))));syncProcessControls()}},{passive:true});
 showStep(0);
-$$('[data-step]').forEach(b=>b.onclick=()=>{showStep(+b.dataset.step);});
+syncProcessControls();$('#worknav').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=e.key==='Home'?0:e.key==='End'?steps.length-1:Math.max(0,Math.min(steps.length-1,step+(e.key==='ArrowRight'?1:-1)));showStep(i);syncProcessControls();$(`[data-step="${i}"]`).focus()});$$('[data-step]').forEach(b=>b.onclick=()=>{showStep(+b.dataset.step);syncProcessControls()});
 const processImage=$('#processimg');
 const revealTargets=$$('.intro h2,.audience-heading h2,.lab-head h2,.work-top h2,.builder-heading h2,.motion-faq h2,.close .final-copy h2');
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window){
